@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="HUMAIn Operation White Christmas — North American white Christmas forecast intelligence (live Open-Meteo data).">
-<title>HUMAIn | Operation White Christmas v1.0.0</title>
+<title>HUMAIn | Operation White Christmas v1.1.0</title>
 <!-- Vendored, version-pinned: Leaflet 1.9.4 (BSD-2-Clause) + Leaflet.markercluster 1.5.3 (MIT) -->
 <style>/* required styles */
 
@@ -845,6 +845,7 @@ table.data tbody tr:hover{background:var(--panel2)}
 .seg button[aria-pressed="true"]{background:var(--accent);color:#fff}
 .geo-results{display:flex;flex-direction:column;gap:6px;margin-top:8px}
 .geo-results>div{display:flex;justify-content:space-between;gap:8px;align-items:center;border:1px solid var(--line);border-radius:9px;padding:7px 9px;font-size:12px}
+.brief{width:100%;min-height:42vh;background:var(--bg2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px;font:13px/1.45 var(--mono);resize:vertical}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line);padding:10px 16px;border-radius:10px;z-index:3000;box-shadow:var(--shadow);display:none;max-width:90vw}
 .toast.on{display:block}
 .method h3{margin-top:18px}
@@ -882,7 +883,7 @@ footer a{color:var(--muted)}
     <div class="brand">
       <div class="org">HUMAIn</div>
       <h1><span class="star">✦</span> OPERATION WHITE CHRISTMAS</h1>
-      <div class="sub">North American Snow Intelligence · v1.0.0</div>
+      <div class="sub">North American Snow Intelligence · v1.1.0</div>
     </div>
     <div class="hdr-meta">
       <div class="chip"><div class="k">Target</div><div class="v" id="hdrTarget">—</div></div>
@@ -890,6 +891,7 @@ footer a{color:var(--muted)}
       <div class="chip"><div class="k">Last refresh</div><div class="v" id="hdrRefresh">never</div></div>
       <div class="flex">
         <button class="btn primary" id="btnRefresh" type="button">↻ Refresh</button>
+        <button class="btn" id="btnBrief" type="button">📋 Brief</button>
         <button class="btn" id="btnSettings" type="button" aria-controls="drawer">⚙ Controls</button>
       </div>
     </div>
@@ -941,7 +943,7 @@ footer a{color:var(--muted)}
     Weather data: <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo.com</a> (CC BY 4.0) ·
     Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors, tiles © <a href="https://carto.com/attributions" target="_blank" rel="noopener noreferrer">CARTO</a> ·
     All results are model forecasts, not verified observations.<br>
-    HUMAIn — Human Intelligence. Artificial Intelligence. Collaborative Innovation. · v1.0.0
+    HUMAIn — Human Intelligence. Artificial Intelligence. Collaborative Innovation. · v1.1.0
   </footer>
   <div id="printSummary"></div>
 </div>
@@ -965,7 +967,7 @@ footer a{color:var(--muted)}
 const HWC = (() => {
   'use strict';
 
-  const VERSION = '1.0.0';
+  const VERSION = '1.1.0';
 
   /* ---- National definitions (verified Dec 2026, see Methodology) ---- */
   const THRESHOLD_CM = Object.freeze({ CA: 2.0, US: 2.54 });
@@ -2236,6 +2238,7 @@ function renderDrawer() {
     S.custom.length ? field('Custom locations', el('div', { class: 'geo-results' }, S.custom.map(l => el('div', null, el('span', { text: `${l.name}, ${l.regionCode}, ${l.country}` }), el('button', { class: 'btn sm danger', type: 'button', text: 'Remove', onclick: () => removeCustom(l.id) }))))) : null,
     el('hr', { style: { borderColor: 'var(--line)', margin: '16px 0' } }),
     el('div', { class: 'flex' },
+      el('button', { class: 'btn primary', type: 'button', text: '📋 Brief for Ivy', onclick: openBrief }),
       el('button', { class: 'btn', type: 'button', text: '⬇ Export CSV', onclick: exportCSV }),
       el('button', { class: 'btn', type: 'button', text: '🖨 Printable summary', onclick: printSummary }),
       el('button', { class: 'btn', type: 'button', text: 'Reset favourites', onclick: () => { S.favs = HWC_FEATURED_DEFAULT.slice(); store.set('favs', S.favs); renderAll(); toast('Favourites reset to defaults.'); } }),
@@ -2282,6 +2285,72 @@ function removeCustom(id) {
   S.custom = S.custom.filter(l => l.id !== id); store.set('custom', S.custom); S.locations = HWC_LOCATIONS.concat(S.custom);
   delete S.cache[id]; delete S.ens[id]; S.favs = S.favs.filter(f => f !== id); store.set('favs', S.favs); saveCache();
   recompute(); renderAll(); if ($('#drawer').classList.contains('on')) renderDrawer(); populateFilters(); toast('Location removed.');
+}
+
+
+/* ---------------- Brief for Ivy (copy / share text summary) ---------------- */
+const BRIEF_OPTS = { prompt: true, full: false };
+function buildBrief(o) {
+  const all = S.locations.map(l => ev(l.id)), c = counts(all);
+  const ca = counts(all.filter(e => e.loc.country === 'CA')), us = counts(all.filter(e => e.loc.country === 'US'));
+  const pct = k => k.pct === null ? 'n/a' : k.pct.toFixed(0) + '%';
+  const nm = e => `${e.loc.name}, ${e.loc.regionCode}`;
+  const pr = e => e.prob !== null ? `${fPct(e.prob)} (${e.ens.validMembers} members)` : 'n/a';
+  const line = e => `• ${nm(e)} — ${C[e.cls].label} — depth ${fLen(e.d && e.d.depthCm)}, Xmas snowfall ${fLen(e.d && e.d.snowfallCm)}, ${e.d ? fTemp(e.d.tminC) + ' / ' + fTemp(e.d.tmaxC) : 'temps n/a'}, white-Xmas probability ${pr(e)}`;
+  const top = (list, n) => list.slice(0, n).map(e => `• ${nm(e)} — depth ${fLen(e.d && e.d.depthCm)}, snowfall ${fLen(e.d && e.d.snowfallCm)}${e.prob !== null ? ', prob ' + fPct(e.prob) : ''}`);
+  const valid = all.filter(e => e.d && e.cls !== 'GREY');
+  const days = HWC.dayDiff(HWC.localYmd(new Date()), `${S.year}-12-25`);
+  const ensN = all.filter(e => e.prob !== null).length;
+  const L = [];
+  if (o.prompt) L.push('Ivy — please turn this into a one-page visual summary (infographic) of the North American white Christmas outlook. Use only the figures below. They are model forecasts, not observations; keep that caveat visible.', '');
+  L.push(`HUMAIn | OPERATION WHITE CHRISTMAS — Christmas ${S.year}`,
+    `Data refreshed: ${S.lastRefresh ? new Date(S.lastRefresh).toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }) + ' (' + fAge(S.lastRefresh) + ')' : 'never'}${S.phase === 'past' ? ' — ARCHIVED forecast' : days >= 0 ? ` · ${days} day${days === 1 ? '' : 's'} to Christmas` : ''}`,
+    'Source: Open-Meteo model forecasts. White Christmas = snow on the ground at 07:00 local on 25 Dec — Canada ≥ 2 cm (ECCC), USA ≥ 1 in / 2.54 cm (NOAA, 07:00 app convention). Perfect = threshold met + ≥ 0.1 cm fresh snow on Christmas Day (HUMAIn classification).', '',
+    `OVERALL — ${c.total} monitored, ${c.valid} with valid forecasts`,
+    `White Christmas share: ${pct(c)} of valid monitored locations (Perfect ${c.BLUE} · White ${c.GREEN})`,
+    `Borderline ${c.YELLOW} · Unlikely ${c.ORANGE} · Green Christmas ${c.RED} · No data ${c.GREY}`,
+    `Canada: ${pct(ca)} white (${ca.BLUE + ca.GREEN} of ${ca.valid}) · USA: ${pct(us)} white (${us.BLUE + us.GREEN} of ${us.valid})`,
+    '(Shares are of monitored locations only — not of either country’s area or population.)', '');
+  const favs = S.favs.map(id => ev(id)).filter(Boolean);
+  if (favs.length) L.push('FEATURED DESTINATIONS', ...favs.map(line), '');
+  const perfect = sortEvals(valid.filter(e => e.cls === 'BLUE'), 'snow');
+  L.push(`PERFECT WHITE CHRISTMAS (${perfect.length})`, ...(perfect.length ? top(perfect, 10) : ['• none forecast']), perfect.length > 10 ? `• …and ${perfect.length - 10} more` : null, '');
+  L.push('DEEPEST SNOW ON CHRISTMAS MORNING', ...top(sortEvals(valid, 'depth'), 8), '');
+  const border = sortEvals(valid.filter(e => e.cls === 'YELLOW'), 'depth');
+  L.push(`BORDERLINE (${border.length})`, ...(border.length ? top(border, 10) : ['• none']), border.length > 10 ? `• …and ${border.length - 10} more` : null, '');
+  if (ensN) L.push(`HIGHEST ENSEMBLE PROBABILITY (${ensN} locations calculated, ${ENS_MODELS[S.settings.ensModel] || S.settings.ensModel})`, ...sortEvals(all.filter(e => e.prob !== null), 'prob').slice(0, 8).map(e => `• ${nm(e)} — ${fPct(e.prob)} — ${C[e.cls].short}`), '');
+  else L.push('PROBABILITY: ensemble probability not calculated for this refresh — classifications are deterministic forecasts only.', '');
+  const stale = all.filter(e => e.stale).length, failed = all.filter(e => e.failedSince).length;
+  if (stale || failed) L.push(`DATA QUALITY: ${stale} stale, ${failed} failed on latest refresh (last good data used).`, '');
+  if (o.full) L.push('ALL LOCATIONS (city | class | depth | snowfall | probability)', ...sortEvals(all, 'class').map(e => `${nm(e)} | ${C[e.cls].short} | ${fLen(e.d && e.d.depthCm)} | ${fLen(e.d && e.d.snowfallCm)} | ${e.prob !== null ? fPct(e.prob) : 'n/a'}`), '');
+  L.push(`HUMAIn White Christmas Dashboard v${HWC.VERSION}`);
+  return L.filter(x => x !== null).join('\n');
+}
+async function copyText(txt) {
+  try { await navigator.clipboard.writeText(txt); return true; } catch (e) {
+    const ta = el('textarea', { style: { position: 'fixed', top: '-1000px' } }); ta.value = txt; document.body.append(ta); ta.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch (e2) {} ta.remove(); return ok;
+  }
+}
+function openBrief() {
+  toggleDrawer(false);
+  const box = clear($('#modalBox'));
+  const ta = el('textarea', { class: 'brief', readonly: true, 'aria-label': 'Brief text', rows: 16 });
+  const upd = () => { ta.value = buildBrief(BRIEF_OPTS); };
+  const chk = (k, label) => el('label', { class: 'flex note' }, el('input', { type: 'checkbox', checked: BRIEF_OPTS[k], onchange: e => { BRIEF_OPTS[k] = e.target.checked; upd(); } }), label);
+  const ensN = [...S.evals.values()].filter(e => e.prob !== null).length;
+  const canEns = HWC.requestWindow(S.year, new Date()).mode === 'christmas';
+  box.append(...[el('div', { class: 'hd' }, el('div', null, el('h2', { text: '📋 Brief for Ivy' }), el('div', { class: 'muted', text: 'A text summary of the current refresh, ready to paste into a message.' })),
+      el('button', { class: 'btn sm', type: 'button', text: '✕ Close', onclick: closeDetail })),
+    !S.lastRefresh ? el('div', { class: 'banner warn', style: { margin: '10px 0' } }, el('b', { text: 'No data yet.' }), 'Press Refresh first so the brief has forecasts in it.') : null,
+    el('div', { class: 'flex', style: { margin: '10px 0' } }, chk('prompt', 'Include request to Ivy'), chk('full', 'Include all 206+ locations')),
+    ta,
+    el('div', { class: 'flex', style: { marginTop: '10px' } },
+      el('button', { class: 'btn primary', type: 'button', text: '📋 Copy', onclick: async () => toast(await copyText(ta.value) ? 'Brief copied — paste it to Ivy.' : 'Copy failed — select the text and copy manually.') }),
+      navigator.share ? el('button', { class: 'btn', type: 'button', text: '↗ Share…', onclick: () => navigator.share({ title: `White Christmas ${S.year} brief`, text: ta.value }).catch(() => {}) }) : null,
+      canEns && !ensN && !S.ensRunning ? el('button', { class: 'btn', type: 'button', text: '∑ Add probabilities for featured', onclick: async () => { await runEnsemble(S.favs.slice()); openBrief(); } }) : null)].filter(Boolean));
+  upd();
+  $('#modal').classList.add('on'); $('#modal').setAttribute('aria-hidden', 'false');
 }
 
 /* ---------------- Export / print ---------------- */
@@ -2433,6 +2502,7 @@ function init() {
   populateFilters(); recompute();
   document.querySelectorAll('nav.tabs button').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
   $('#btnRefresh').addEventListener('click', () => refresh(null, 'manual'));
+  $('#btnBrief').addEventListener('click', openBrief);
   $('#btnSettings').addEventListener('click', () => toggleDrawer(!$('#drawer').classList.contains('on')));
   $('#btnResetMap').addEventListener('click', () => { if (map) map.fitBounds(NA_BOUNDS); });
   $('#optCluster').checked = S.settings.cluster; $('#optCluster').addEventListener('change', e => { S.settings.cluster = e.target.checked; saveSettings(); renderMap(); });
@@ -2456,7 +2526,7 @@ function init() {
   }, 60000);
   snow.toggle(S.settings.snow);
   setView('dashboard'); renderAll();
-  window.HWC_APP = { S, refresh, runEnsemble, evaluate, selfTests, csvRows, switchYear }; // QA hook
+  window.HWC_APP = { S, buildBrief, refresh, runEnsemble, evaluate, selfTests, csvRows, switchYear }; // QA hook
 }
 init();
 })();

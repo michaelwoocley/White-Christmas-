@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="referrer" content="no-referrer">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="description" content="HUMAIn Operation White Christmas — North American white Christmas forecast intelligence (live Open-Meteo data).">
-<title>HUMAIn | Operation White Christmas v1.1.1</title>
+<title>HUMAIn | Operation White Christmas v1.1.2</title>
 <!-- Vendored, version-pinned: Leaflet 1.9.4 (BSD-2-Clause) + Leaflet.markercluster 1.5.3 (MIT) -->
 <style>/* required styles */
 
@@ -884,7 +884,7 @@ footer a{color:var(--muted)}
     <div class="brand">
       <div class="org">HUMAIn</div>
       <h1><span class="star">✦</span> OPERATION WHITE CHRISTMAS</h1>
-      <div class="sub">North American Snow Intelligence · v1.1.1</div>
+      <div class="sub">North American Snow Intelligence · v1.1.2</div>
     </div>
     <div class="hdr-meta">
       <div class="chip"><div class="k">Target</div><div class="v" id="hdrTarget">—</div></div>
@@ -944,7 +944,7 @@ footer a{color:var(--muted)}
     Weather data: <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo.com</a> (CC BY 4.0) ·
     Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors ·
     All results are model forecasts, not verified observations.<br>
-    HUMAIn — Human Intelligence. Artificial Intelligence. Collaborative Innovation. · v1.1.1
+    HUMAIn — Human Intelligence. Artificial Intelligence. Collaborative Innovation. · v1.1.2
   </footer>
   <div id="printSummary"></div>
 </div>
@@ -968,7 +968,7 @@ footer a{color:var(--muted)}
 const HWC = (() => {
   'use strict';
 
-  const VERSION = '1.1.1';
+  const VERSION = '1.1.2';
 
   /* ---- National definitions (verified Dec 2026, see Methodology) ---- */
   const THRESHOLD_CM = Object.freeze({ CA: 2.0, US: 2.54 });
@@ -2087,7 +2087,7 @@ function setTiles() {
   tileErr = 0; tileOk = 0;
   // OpenStreetMap standard tiles: keyless (CARTO basemaps began requiring an API key, Dec 2026). Dark theme = CSS filter on the tile pane.
   tileLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19,
+    maxZoom: 19, referrerPolicy: 'strict-origin-when-cross-origin', // OSM tile policy requires a Referer; API fetches stay no-referrer
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors · Weather: <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>'
   }).on('tileerror', () => { tileErr++; if (tileErr === 8 && !tileOk) mapNotice('Map tiles unavailable — markers still work; use List view if needed.'); })
     .on('tileload', () => { tileOk++; }).addTo(map);

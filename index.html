@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="HUMAIn Operation White Christmas — North American white Christmas forecast intelligence (live Open-Meteo data).">
-<title>HUMAIn | Operation White Christmas v1.1.0</title>
+<title>HUMAIn | Operation White Christmas v1.1.1</title>
 <!-- Vendored, version-pinned: Leaflet 1.9.4 (BSD-2-Clause) + Leaflet.markercluster 1.5.3 (MIT) -->
 <style>/* required styles */
 
@@ -789,6 +789,7 @@ nav.tabs button[aria-selected="true"]{color:var(--text);border-color:var(--accen
 #map{height:min(70vh,640px);min-height:380px;border-radius:var(--radius);border:1px solid var(--line);background:var(--bg2)}
 .legend{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;font-size:12px}
 .legend span{display:inline-flex;align-items:center;gap:6px}
+[data-theme="dark"] #map .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.9) contrast(.9) saturate(.6)}
 .map-fallback{padding:30px;text-align:center;color:var(--muted)}
 .leaflet-container{font:inherit}
 .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--panel)!important;color:var(--text)!important;border:1px solid var(--line)}
@@ -883,7 +884,7 @@ footer a{color:var(--muted)}
     <div class="brand">
       <div class="org">HUMAIn</div>
       <h1><span class="star">✦</span> OPERATION WHITE CHRISTMAS</h1>
-      <div class="sub">North American Snow Intelligence · v1.1.0</div>
+      <div class="sub">North American Snow Intelligence · v1.1.1</div>
     </div>
     <div class="hdr-meta">
       <div class="chip"><div class="k">Target</div><div class="v" id="hdrTarget">—</div></div>
@@ -941,9 +942,9 @@ footer a{color:var(--muted)}
 
   <footer>
     Weather data: <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo.com</a> (CC BY 4.0) ·
-    Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors, tiles © <a href="https://carto.com/attributions" target="_blank" rel="noopener noreferrer">CARTO</a> ·
+    Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors ·
     All results are model forecasts, not verified observations.<br>
-    HUMAIn — Human Intelligence. Artificial Intelligence. Collaborative Innovation. · v1.1.0
+    HUMAIn — Human Intelligence. Artificial Intelligence. Collaborative Innovation. · v1.1.1
   </footer>
   <div id="printSummary"></div>
 </div>
@@ -967,7 +968,7 @@ footer a{color:var(--muted)}
 const HWC = (() => {
   'use strict';
 
-  const VERSION = '1.1.0';
+  const VERSION = '1.1.1';
 
   /* ---- National definitions (verified Dec 2026, see Methodology) ---- */
   const THRESHOLD_CM = Object.freeze({ CA: 2.0, US: 2.54 });
@@ -2083,11 +2084,11 @@ function initMap() {
 function setTiles() {
   if (!map) return;
   if (tileLayer) map.removeLayer(tileLayer);
-  const style = S.settings.theme === 'light' ? 'light_all' : 'dark_all';
   tileErr = 0; tileOk = 0;
-  tileLayer = L.tileLayer(`https://{s}.basemaps.cartocdn.com/${style}/{z}/{x}/{y}{r}.png`, {
-    subdomains: 'abcd', maxZoom: 18, crossOrigin: true,
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener noreferrer">CARTO</a> · Weather: <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>'
+  // OpenStreetMap standard tiles: keyless (CARTO basemaps began requiring an API key, Dec 2026). Dark theme = CSS filter on the tile pane.
+  tileLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors · Weather: <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>'
   }).on('tileerror', () => { tileErr++; if (tileErr === 8 && !tileOk) mapNotice('Map tiles unavailable — markers still work; use List view if needed.'); })
     .on('tileload', () => { tileOk++; }).addTo(map);
 }
@@ -2431,7 +2432,7 @@ function renderMethod() {
     P('Free (non-commercial) usage limits apply (Open-Meteo terms). A full refresh ≈ ', String(S.locations.length), ' location-calls; hourly auto-refresh stays well within the daily allowance. Commercial use requires an Open-Meteo API plan.'),
     el('h3', { text: 'External dependencies' }),
     el('ul', null, li('Leaflet 1.9.4 (BSD-2-Clause) — vendored inline, pinned.'), li('Leaflet.markercluster 1.5.3 (MIT) — vendored inline, pinned.'),
-      li('Runtime network: Open-Meteo APIs (weather, ensemble, geocoding); CARTO basemap tiles (OpenStreetMap data). No analytics, no tracking, no API keys, no cookies.')),
+      li('Runtime network: Open-Meteo APIs (weather, ensemble, geocoding); OpenStreetMap standard tiles (tile.openstreetmap.org, keyless; dark theme via CSS filter). No analytics, no tracking, no API keys, no cookies.')),
     el('h3', { text: 'Deployment' }),
     P('Runs from a single HTML file. If a browser blocks API calls from a local ', code('file://'), ' page, place the file on any static host (e.g. GitHub Pages, a Netlify drop, or ', code('python3 -m http.server'), ' locally) — no backend required.'),
     el('h3', { text: 'Known limitations' }),
